@@ -26,7 +26,8 @@
       "args": ["${__dirname}/dist/index.js"],
       "env": {
         "RT_URL": "${user_config.rt_url}",
-        "RT_TOKEN": "${user_config.rt_token}"
+        "RT_TOKEN": "${user_config.rt_token}",
+        "RT_EXTENSION_TOOLS": "${user_config.rt_extension_tools}"
       }
     }
   },
@@ -89,6 +90,13 @@
       "description": "RT authentication token. Create one in RT under: Logged in as → Settings → Auth Tokens",
       "sensitive": true,
       "required": true
+    },
+    "rt_extension_tools": {
+      "type": "directory",
+      "title": "Extension tools (optional)",
+      "description": "A directory of RT-Extension-<Name>.js files adding tools for RT extensions. Leave empty for none. Its files are run as code, so choose a directory you control.",
+      "required": false,
+      "default": ""
     }
   },
   "privacy_policies": [

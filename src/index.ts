@@ -10,6 +10,7 @@ import { RTClient } from './rt-client.js';
 import { buildInstructions } from './instructions.js';
 import { PROMPTS } from './prompts.js';
 import { Args, TOOLS, callTool } from './tools.js';
+import { describeTool, loadExtensionTools } from './extension-tools.js';
 import { version } from '../package.json';
 
 // Validate required environment variables at startup so the user gets a clear
@@ -44,17 +45,25 @@ function validateEnv(): void {
 validateEnv();
 
 const rt = new RTClient(process.env.RT_URL!, process.env.RT_TOKEN!);
+
+// Tools for RT extensions, from RT_EXTENSION_TOOLS (see extension-tools.ts).
+const extensions = loadExtensionTools(
+  process.env.RT_EXTENSION_TOOLS,
+  new Set(TOOLS.map((t) => t.name)),
+);
+const extensionTools = new Map(extensions.tools.map((t) => [t.name, t]));
+const allTools = [...TOOLS, ...extensions.tools.map(describeTool)];
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const server = new Server(
   { name: 'rt', version },
   {
     capabilities: { tools: {}, prompts: {} },
-    instructions: buildInstructions({ rtUrl: process.env.RT_URL!, timezone }),
+    instructions: [buildInstructions({ rtUrl: process.env.RT_URL!, timezone }), ...extensions.instructions].join('\n\n'),
   },
 );
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: allTools }));
 
 server.setRequestHandler(ListPromptsRequestSchema, async () => ({
   prompts: PROMPTS.map(({ name, title, description }) => ({
@@ -84,7 +93,10 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args = {} } = request.params;
   try {
-    const result = await callTool(rt, name, args as Args);
+    const extension = extensionTools.get(name);
+    const result = extension
+      ? await extension.handler(args as Args, rt)
+      : await callTool(rt, name, args as Args);
     return {
       content: [{ type: 'text', text: JSON.stringify(result) }],
     };

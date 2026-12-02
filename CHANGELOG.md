@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Support extension tool loaded at startup from the directory named by the new optional `RT_EXTENSION_TOOLS` (also a setting of the desktop extension). This allows the MCP server to return useful data or make changes using installed RT extensions.
+
 ## [0.3.0] - 2026-08-30
 
 ### Changed

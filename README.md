@@ -217,12 +217,71 @@ This server implements the [Model Context Protocol](https://modelcontextprotocol
 
 For complex searches, the AI can call `get_ticketsql_grammar` to consult the full TicketSQL syntax reference before constructing a query.
 
+## Extension tools
+
+Tools for RT extensions can be added without changing this server. Set
+`RT_EXTENSION_TOOLS` to a directory holding one file per RT extension, named
+like the extension's distribution: `RT-Extension-<Name>.js` (for example
+`RT-Extension-Example.js` for RT-Extension-Example). Each file is
+a CommonJS module exporting its tools, and optionally instructions for the
+AI:
+
+```js
+// RT-Extension-Example.js
+module.exports = {
+  instructions: 'EXAMPLE REPORTS: call RTX_Example_list_reports first.',
+  tools: [
+    {
+      name: 'RTX_Example_get_report',
+      description: 'Get one of the Example extension\'s reports for a period.',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'The report name' },
+          start: { type: 'string', description: 'First day, YYYY-MM-DD' },
+        },
+        required: ['name'],
+      },
+      handler: (args, rt) =>
+        rt.rest('GET', `example/report/${encodeURIComponent(args.name)}`, { Start: args.start }),
+    },
+  ],
+};
+```
+
+- **Names:** every tool is named `RTX_<ExtensionName>_<tool>`, with the
+  `<ExtensionName>` being the extension name as it would be in the
+  Perl/CPAN tarball (`RT::Extension::Example` would be `RTX-Example`).
+  The `<ExtensionName>` part may not contain underscores. The first
+  underscore after `RTX_` ends the Extension name part of the tool.
+  The `<tool>` part may contain `[A-Za-z0-9_-]+`.
+- **Handlers:** `handler(args, rt)` returns the result, or a promise of it.
+  `rt.rest(method, path, params, body)` calls RT's REST 2.0 API with the
+  server's URL and token, and throws on an error as the built-in tools do.
+  The result is returned as JSON, and a thrown error becomes an error
+  result, as for the built-in tools.
+- **Instructions:** an extension's `instructions` are added after the
+  server's own.
+- **Problems:** files not named `RT-Extension-<ExtensionName>.js` are
+  ignored. A tool whose name isn't its own file's `RTX_<Name>_<tool>`,
+   an invalid name, a duplicate name, a name the server already uses,
+   or no handler or `inputSchema` is skipped, and so is a file that fails
+   to load. Each is reported on stderr, and the server starts without it.
+- **Security:** each file is run as code by the server, with access to RT
+  as the token's user. Only point `RT_EXTENSION_TOOLS` at a directory you
+  control.
+
+An extension's tools usually call REST2 endpoints that the RT extension
+itself provides, so the tool file belongs with that extension.
+
 ## Configuration Reference
 
 | Environment Variable | Description |
 |----------------------|-------------|
 | `RT_URL` | Base URL of your RT instance (e.g. `https://rt.example.com`) |
 | `RT_TOKEN` | RT authentication token |
+| `RT_EXTENSION_TOOLS` | Optional: a directory of [extension tools](#extension-tools) |
 
 ## Development
 

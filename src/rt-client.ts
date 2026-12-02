@@ -373,6 +373,17 @@ export class RTClient {
     return this.rewriteUrls(await response.json());
   }
 
+  // Extension tools (see extension-tools.ts) reach RT's REST 2.0 API through
+  // this, with the same URL, token and error handling as the built-in tools.
+  rest(
+    method: string,
+    path: string,
+    params?: Record<string, string | number | undefined>,
+    body?: unknown,
+  ): Promise<unknown> {
+    return this.request(method, path, body, params);
+  }
+
   // Ticket operations
 
   searchTickets(query: string, opts: SearchOptions = {}): Promise<unknown> {
